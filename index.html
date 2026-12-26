@@ -1,88 +1,505 @@
 <!DOCTYPE html>
 <html lang="zh-Hant-TW">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Claude 用繁體中文介紹自己：我是誰、能幫忙做什麼、使用時要注意什麼。">
-  <title>我的第一個網站</title>
-  <style>
-    :root {
-      color-scheme: light dark;
-      --bg: #f3f6f4;
-      --text: #1d2b26;
-      --accent: #1f6b52;
-      --line: #c9d6d0;
-    }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="給建築科學生的識圖練習：轉動丙級大樓的 3D 模型，對照平面圖與四個立面。">
+<title>建築製圖丙級大樓｜識圖練習</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #212830;        /* 與 Revit 截圖的底色相同，圖片能融入頁面 */
+    --panel: #212830;
+    --ink: #f1f4f6;
+    --soft: #b4bfc9;
+    --line: #46525e;
+    --level: #8fbfea;     /* 截圖中樓層符號的藍 */
+    --mark: #f2b35e;      /* 需要注意的部位 */
+    --num: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", sans-serif;
+    line-height: 1.75; overflow: hidden;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--level); outline-offset: 2px; }
+  [hidden] { display: none !important; }
 
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #15201c;
-        --text: #e4ece8;
-        --accent: #7fcbae;
-        --line: #34463f;
-      }
-    }
+  .app {
+    height: 100vh; height: 100dvh;
+    display: grid;
+    grid-template: "text model" minmax(0, 1fr) "nav nav" auto / clamp(320px, 33vw, 500px) minmax(0, 1fr);
+  }
 
-    * {
-      box-sizing: border-box;
-    }
+  /* 左：文字 */
+  .text { grid-area: text; overflow-y: auto; padding: clamp(20px, 4vh, 48px) 24px 24px clamp(20px, 3vw, 48px); }
+  .text h1, .text h2 {
+    margin: 0 0 .5em; font-weight: 600; line-height: 1.3; text-wrap: balance;
+    font-size: clamp(1.6rem, 2.3vw, 2.3rem);
+  }
+  .text h1 { font-size: clamp(1.8rem, 3vw, 3rem); }
+  .subject { margin: 0 0 .75rem; color: var(--level); font-size: 1rem; }
+  .text p.body { margin: 0 0 1.1rem; max-width: 34em; }
 
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", sans-serif;
-      font-size: 1.125rem;
-      line-height: 1.9;
-    }
+  .faces { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); margin-bottom: 12px; }
+  .faces button { min-height: 44px; padding: 4px 2px; line-height: 1.3; }
+  .faces button + button { border-left: 1px solid var(--line); }
+  .faces button:hover { background: #2d3742; }
+  .faces button[aria-pressed="true"] { background: var(--level); color: #14202b; font-weight: 600; }
 
-    main {
-      max-width: 42rem;
-      margin: 0 auto;
-      padding: clamp(3rem, 10vw, 6rem) 1.5rem;
-    }
+  figure { margin: 0 0 1rem; }
+  .shot { display: block; width: 100%; padding: 0; border: 1px solid var(--line); cursor: zoom-in; }
+  .shot:hover { border-color: var(--level); }
+  .shot img { display: block; width: 100%; height: auto; max-height: 38vh; object-fit: contain; }
+  figcaption { margin-top: 6px; font-size: .875rem; color: var(--soft); line-height: 1.5; }
 
-    h1 {
-      margin: 0 0 3rem;
-      font-size: clamp(2rem, 8vw, 3.25rem);
-      line-height: 1.3;
-    }
+  dl { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 1rem; }
+  dl div { display: flex; flex-direction: column-reverse; }
+  dt { font-size: .875rem; color: var(--soft); line-height: 1.4; }
+  dd { margin: 0; font: 400 1.6rem/1.2 var(--num); font-variant-numeric: tabular-nums; }
+  dd small { font: .875rem "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif; color: var(--soft); margin-left: 4px; }
+  dd.todo { font: 1.1rem/1.75 "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif; color: var(--mark); }
+  .source { margin: 0; padding-top: .75rem; border-top: 1px solid var(--line); font-size: .8125rem; line-height: 1.6; color: var(--soft); }
 
-    section {
-      padding: 1.75rem 0;
-      border-top: 1px solid var(--line);
-    }
+  /* 右：量體 */
+  .model { grid-area: model; position: relative; min-width: 0; overflow: hidden; }
+  .model canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  .model canvas:active { cursor: grabbing; }
+  .tag { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; line-height: 1.3; will-change: transform; }
+  .tag.level { font: 1rem/1 var(--num); font-variant-numeric: tabular-nums; }
+  .tag.level b { display: inline-block; width: 2.4em; color: var(--level); font-weight: 400; }
+  .tag.part { padding: 3px 9px; background: var(--mark); color: #241a0b; font-weight: 600; font-size: .9375rem; }
+  .tag.part.main { background: #d5dade; color: #1b2229; }
+  .tag.north { color: var(--soft); font-size: .875rem; }
+  .tools { position: absolute; right: 16px; bottom: 14px; display: flex; align-items: center; gap: 14px; font-size: .875rem; color: var(--soft); }
+  .tools span { pointer-events: none; }
+  .tools .icon { display: none; }
+  .tools button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .tools button:hover { border-color: var(--level); }
+  .nogl { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: var(--soft); }
 
-    h2 {
-      margin: 0 0 0.5rem;
-      color: var(--accent);
-      font-size: 1.375rem;
-      line-height: 1.5;
-    }
+  /* 下：章節 */
+  nav { grid-area: nav; display: flex; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav button { min-height: 56px; }
+  nav .chap { flex: 1; text-align: left; padding: 0 clamp(8px, 3vw, 48px); border-top: 3px solid transparent; margin-top: -1px; color: var(--soft); }
+  nav .chap:hover { color: var(--ink); }
+  nav .chap[aria-current] { border-top-color: var(--level); color: var(--ink); font-weight: 600; }
+  nav .step { width: 60px; border-left: 1px solid var(--line); font-size: 1.1rem; }
+  nav .step:hover { background: #2d3742; }
+  nav .step:disabled { color: var(--line); cursor: default; background: none; }
 
-    p {
-      margin: 0;
-    }
-  </style>
+  dialog { border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 14px; width: min(96vw, 1100px); max-width: none; max-height: 96vh; }
+  dialog::backdrop { background: rgba(10, 14, 18, .8); }
+  dialog .scroll { overflow: auto; max-height: 78vh; }
+  dialog img { display: block; margin: auto; width: 100%; min-width: 680px; max-width: 875px; height: auto; }
+  dialog .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+  dialog .bar button { min-height: 44px; padding: 0 18px; border: 1px solid var(--line); flex: none; }
+
+  /* 手機直式：上下排列 */
+  @media (max-width: 820px) and (orientation: portrait), (max-width: 560px) {
+    .app { grid-template: "model" 44% "text" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
+    .model { border-bottom: 1px solid var(--line); }
+    .text { padding: 18px 18px 20px; }
+    .shot img { max-height: none; }
+    .tag.level { font-size: .8125rem; }
+    .tag.part { font-size: .8125rem; padding: 2px 6px; }
+    .tools { right: 8px; bottom: 8px; }
+    #hint, .tools .full { display: none; }
+    .tools .icon { display: inline; font-size: 1.25rem; line-height: 1; }
+    .tools button { width: 44px; min-height: 44px; padding: 0; }
+    nav .chap { text-align: center; padding: 0 4px; }
+    nav .step { width: 46px; }
+  }
+  @media (max-height: 480px) and (orientation: landscape) {
+    nav button { min-height: 44px; }
+    #hint { display: none; }
+    .tag.level { font-size: .75rem; }
+  }
+</style>
 </head>
 <body>
-  <main>
-    <h1>我的第一個網站</h1>
-
-    <section>
-      <h2>我是誰</h2>
-      <p>你好，我是 Claude，由 Anthropic 開發的 AI 助理。我不是真人，但你可以用平常說話的方式和我對話，中文也沒問題。</p>
+<div class="app">
+  <main class="text" id="text" tabindex="-1">
+    <section data-chapter="0">
+      <p class="subject">建築製圖－丙級大樓</p>
+      <h1>看懂一棟樓，<wbr>從圖開始</h1>
+      <p class="body">這是建築製圖丙級的大樓。轉動模型，再對照圖面，練習把平面的線條想成立體的房子。</p>
+      <figure>
+        <button class="shot" type="button"><img src="images/plan-fl1.png" width="875" height="804" alt="一樓結構平面圖，標示總寬 1465、總深 1502，以及 1 到 4、A 到 C 的柱線"></button>
+        <figcaption>一樓平面圖（FL1），點圖可放大</figcaption>
+      </figure>
+      <dl>
+        <div><dt>平面總寬</dt><dd>1465<small>公分</small></dd></div>
+        <div><dt>平面總深</dt><dd>1502<small>公分</small></dd></div>
+      </dl>
+      <p class="source">圖片與數字出處：Revit 模型「2026-12-29示範案例」截圖，結構平面 FL1。</p>
     </section>
 
-    <section>
-      <h2>我能幫忙做什麼</h2>
-      <p>我可以幫你寫文章、翻譯、整理重點，也能解釋不懂的觀念，或陪你一起想點子。我也會寫程式，這個網頁就是我做的。</p>
+    <section data-chapter="1" hidden>
+      <h2>先看整體，再看細部</h2>
+      <p class="body">先找出主體，再找屋頂上突出的樓梯間和一側的圓弧陽台。對照平面圖，想想每個部分在圖上的哪裡。</p>
+      <figure>
+        <button class="shot" type="button"><img src="images/plan-p2.png" width="830" height="776" alt="P2 結構平面圖，屋頂突出物位於柱線 2 到 3、A 到 B 之間，標示 350 乘 765"></button>
+        <figcaption>屋頂突出物平面圖（P2），點圖可放大</figcaption>
+      </figure>
+      <dl>
+        <div><dt>突出物寬</dt><dd>350<small>公分</small></dd></div>
+        <div><dt>突出物深</dt><dd>765<small>公分</small></dd></div>
+        <div><dt>陽台尺寸</dt><dd class="todo">待補</dd></div>
+      </dl>
+      <p class="source">圖片與數字出處：Revit 模型「2026-12-29示範案例」截圖，結構平面 P2。陽台、開口與女兒牆沒有標註尺寸，模型依截圖比例示意，不可量取。</p>
     </section>
 
-    <section>
-      <h2>使用時要注意什麼</h2>
-      <p>我有時會出錯，而且說得很有把握，所以重要的資訊請再查證一次。遇到醫療、法律或財務問題，請以專業人士的意見為準。也請不要把密碼或身分證字號這類敏感資料告訴我。</p>
+    <section data-chapter="2" hidden>
+      <h2>同一棟樓，四個面</h2>
+      <p class="body">立面圖是正對建築的一面所畫的圖，看不出前後深淺。切換四個面，找出哪一面有陽台、樓梯間偏向哪一邊。</p>
+      <div class="faces" role="group" aria-label="選擇立面">
+        <button type="button" data-face="south">南（前）</button>
+        <button type="button" data-face="east">東（右）</button>
+        <button type="button" data-face="north">北（後）</button>
+        <button type="button" data-face="west">西（左）</button>
+      </div>
+      <figure>
+        <button class="shot" type="button"><img id="faceImg" src="images/south.png" width="795" height="722" alt=""></button>
+        <figcaption id="faceCap"></figcaption>
+      </figure>
+      <dl>
+        <div><dt>屋頂層 RFL</dt><dd>1640<small>公分</small></dd></div>
+        <div><dt>突出物 PR</dt><dd>2510<small>公分</small></dd></div>
+        <div><dt>建築最高點</dt><dd class="todo">待補</dd></div>
+      </dl>
+      <p class="source">圖片與樓層高度出處：Revit 模型「2026-12-29示範案例」截圖，3D 視圖前、右、後、左。方位依平面圖的專案北，不一定是實際的正北。</p>
     </section>
   </main>
+
+  <div class="model" id="model">
+    <div class="tools"><span id="hint">拖曳可以轉動</span><button type="button" id="reset" aria-label="回到本章角度"><span class="full">回到本章角度</span><span class="icon" aria-hidden="true">↺</span></button></div>
+  </div>
+
+  <nav aria-label="章節">
+    <button type="button" class="chap">封面</button>
+    <button type="button" class="chap">3D模型</button>
+    <button type="button" class="chap">各項立面</button>
+    <button type="button" class="step" id="prev" aria-label="上一章">←</button>
+    <button type="button" class="step" id="next" aria-label="下一章">→</button>
+  </nav>
+</div>
+
+<dialog id="zoom" aria-label="放大圖片">
+  <div class="bar"><span id="zoomCap"></span><button type="button" id="zoomClose">關閉</button></div>
+  <div class="scroll"><img id="zoomImg" alt=""></div>
+</dialog>
+
+<script src="three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+
+  /* ───── 截圖上有標註的數字（公分）───── */
+  const W = 1465, D = 1502;                       // 結構平面 FL1
+  const TW = 350, TD = 765;                       // 結構平面 P2
+  const LEVELS = [['FL1', 20], ['FL2', 440], ['FL3', 740], ['FL4', 1040], ['FL5', 1340],
+                  ['RFL', 1640], ['P2', 2100], ['P3', 2320], ['PR', 2510]];
+  const FACES = {
+    south: { az: 0,   name: '南立面（前）', w: 795, h: 722 },
+    east:  { az: 90,  name: '東立面（右）', w: 675, h: 722 },
+    north: { az: 180, name: '北立面（後）', w: 795, h: 722 },
+    west:  { az: 270, name: '西立面（左）', w: 670, h: 722 }
+  };
+  // 每章的觀看角度：az 為從南面往東轉的角度，el 為仰角
+  const CHAPTER_VIEW = [{ az: 38, el: 28 }, { az: 142, el: 24 }, null];
+
+  let chapter = 0, face = 'south', view3d = null;
+
+  /* ───── 章節與文字 ───── */
+  function setFace(f) {
+    face = f;
+    $$('.faces button').forEach(b => b.setAttribute('aria-pressed', b.dataset.face === f));
+    const img = $('#faceImg'), F = FACES[f];
+    img.width = F.w; img.height = F.h;
+    img.src = 'images/' + f + '.png';
+    img.alt = F.name + '的 Revit 截圖，左側標示各樓層高度';
+    $('#faceCap').textContent = F.name + '，點圖可放大';
+    if (view3d && chapter === 2) view3d.go();
+  }
+  function setChapter(i) {
+    chapter = Math.max(0, Math.min(2, i));
+    $$('[data-chapter]').forEach(s => { s.hidden = +s.dataset.chapter !== chapter; });
+    $$('.chap').forEach((b, k) => k === chapter ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
+    $('#prev').disabled = chapter === 0;
+    $('#next').disabled = chapter === 2;
+    $('#text').scrollTop = 0;
+    try { history.replaceState(null, '', '#' + (chapter + 1)); } catch (e) {}
+    if (view3d) view3d.go();
+  }
+  $$('.chap').forEach((b, i) => b.addEventListener('click', () => setChapter(i)));
+  $('#prev').addEventListener('click', () => setChapter(chapter - 1));
+  $('#next').addEventListener('click', () => setChapter(chapter + 1));
+  $$('.faces button').forEach(b => b.addEventListener('click', () => setFace(b.dataset.face)));
+  addEventListener('keydown', e => {
+    if ($('#zoom').open || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight') setChapter(chapter + 1);
+    if (e.key === 'ArrowLeft') setChapter(chapter - 1);
+  });
+  addEventListener('hashchange', () => setChapter((parseInt(location.hash.slice(1), 10) || 1) - 1));
+  $$('.shot').forEach(b => b.addEventListener('click', () => {
+    const img = b.querySelector('img');
+    $('#zoomImg').src = img.src; $('#zoomImg').alt = img.alt;
+    $('#zoomCap').textContent = b.parentNode.querySelector('figcaption').textContent.replace('，點圖可放大', '');
+    $('#zoom').showModal();
+  }));
+  $('#zoomClose').addEventListener('click', () => $('#zoom').close());
+  $('#zoom').addEventListener('click', e => { if (e.target === $('#zoom')) $('#zoom').close(); });
+
+  /* ───── 量體 ─────
+     先用「加方塊、挖方塊」定出形狀，再只畫真正的外表面與轉折線，
+     所以畫面上每一條線都代表一個真的轉折，可以拿來練習識圖。
+     座標：x 由西往東、y 由下往上、s 由南往北，單位公分。
+     沒有標註尺寸的部位（開口、陽台、女兒牆、簷口）依截圖比例估算。 */
+  const BODY = 1, TOWER = 2;
+  const TX = 437;                                 // 突出物距西側外緣，依截圖比例
+  const ops = [];
+  const add = (tag, x0, x1, y0, y1, s0, s1) => ops.push([tag, x0, x1, y0, y1, s0, s1]);
+  const cut = (...a) => add(0, ...a);
+  const FLOORS = [[20, 440], [440, 740], [740, 1040], [1040, 1340], [1340, 1640]];
+
+  add(BODY, 0, W, 0, 1748, 0, D);
+  add(BODY, -20, W + 20, 1748, 1790, -20, D + 20);
+  cut(15, W - 15, 1640, 1790, 15, D - 15);        // 屋頂面與女兒牆
+  cut(TX, TX + TW, 1748, 1790, -20, 0);
+  FLOORS.forEach(([y, top], i) => {
+    const head = top - 50, rail = y + 109;
+    [[51, 437], [784, 1158]].forEach(([a, b]) => { // 南面內凹陽台
+      if (i === 0) cut(a, b, y, head + 0, 0, 97);
+      else { cut(a, b, rail, head, 0, 12); cut(a, b, y, head, 12, 97); }
+    });
+    [[488, 737], [1174, 1416]].forEach(([a, b]) => cut(a, b, y, head, 0, 10));
+    [[786, 1032], [490, 740]].forEach(([a, b]) => cut(a, b, y, head, D - 10, D));
+    if (i > 0) [[0, 12, 97], [W, W - 12, W - 97]].forEach(([o, m, n]) => { // 東西兩側內凹
+      cut(Math.min(o, m), Math.max(o, m), rail, head, 765, 1015);
+      cut(Math.min(m, n), Math.max(m, n), y, head, 765, 1015);
+    });
+  });
+  add(TOWER, TX, TX + TW, 1640, 2345, 0, TD);     // 屋頂突出物
+  add(TOWER, TX, TX + TW, 2345, 2498, 0, 542);
+  add(TOWER, TX - 20, TX + TW + 20, 2498, 2540, -20, 562);
+  [[1640, 2040], [2100, 2310], [2360, 2498]].forEach(([a, b]) => cut(488, 737, a, b, 0, 10));
+  [[1640, 2040], [2100, 2302]].forEach(([a, b]) => cut(490, 740, a, b, TD - 10, TD));
+  cut(TX, TX + 10, 1640, 2057, 538, 714);
+  cut(TX + TW - 10, TX + TW, 1640, 2057, 538, 714);
+
+  function carve(THREE) {
+    const uniq = (k) => [...new Set(ops.flatMap(o => [o[k], o[k + 1]]))].sort((a, b) => a - b);
+    const X = uniq(1), Y = uniq(3), S = uniq(5), nx = X.length - 1, ny = Y.length - 1, ns = S.length - 1;
+    const cells = new Uint8Array(nx * ny * ns), id = (i, j, k) => i + nx * (j + ny * k);
+    for (const [t, x0, x1, y0, y1, s0, s1] of ops) {
+      const r = (A, a, b) => [A.indexOf(a), A.indexOf(b)];
+      const [i0, i1] = r(X, x0, x1), [j0, j1] = r(Y, y0, y1), [k0, k1] = r(S, s0, s1);
+      for (let k = k0; k < k1; k++) for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) cells[id(i, j, k)] = t;
+    }
+    const at = (i, j, k) => (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= ns) ? 0 : cells[id(i, j, k)];
+    const P = (i, j, k) => [(X[i] - W / 2) / 100, Y[j] / 100, (D / 2 - S[k]) / 100];
+    const faces = { [BODY]: [], [TOWER]: [] }, edges = [];
+    const quad = (t, a, b, c, d) => faces[t].push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (let k = 0; k < ns; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const t = at(i, j, k); if (!t) continue;
+      const v = (a, b, c) => P(i + a, j + b, k + c);
+      if (!at(i + 1, j, k)) quad(t, v(1,0,0), v(1,0,1), v(1,1,1), v(1,1,0));
+      if (!at(i - 1, j, k)) quad(t, v(0,0,1), v(0,0,0), v(0,1,0), v(0,1,1));
+      if (!at(i, j + 1, k)) quad(t, v(0,1,0), v(1,1,0), v(1,1,1), v(0,1,1));
+      if (!at(i, j - 1, k)) quad(t, v(0,0,1), v(1,0,1), v(1,0,0), v(0,0,0));
+      if (!at(i, j, k + 1)) quad(t, v(1,0,1), v(0,0,1), v(0,1,1), v(1,1,1));
+      if (!at(i, j, k - 1)) quad(t, v(0,0,0), v(1,0,0), v(1,1,0), v(0,1,0));
+    }
+    // 四個相鄰格子的填滿情形決定該處是不是轉折
+    const crease = (a, b, c, d) => { const n = !!a + !!b + !!c + !!d; return n === 1 || n === 3 || (n === 2 && !!a === !!d); };
+    for (let k = 0; k <= ns; k++) for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      if (i < nx && crease(at(i,j-1,k-1), at(i,j,k-1), at(i,j-1,k), at(i,j,k))) edges.push(...P(i,j,k), ...P(i+1,j,k));
+      if (j < ny && crease(at(i-1,j,k-1), at(i,j,k-1), at(i-1,j,k), at(i,j,k))) edges.push(...P(i,j,k), ...P(i,j+1,k));
+      if (k < ns && crease(at(i-1,j-1,k), at(i,j-1,k), at(i-1,j,k), at(i,j,k))) edges.push(...P(i,j,k), ...P(i,j,k+1));
+    }
+    const geo = (arr) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); return g; };
+    const out = { body: geo(faces[BODY]), tower: geo(faces[TOWER]), edges: geo(edges) };
+    out.body.computeVertexNormals(); out.tower.computeVertexNormals();
+    return out;
+  }
+
+  function build3D() {
+    const box = $('#model');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.domElement.setAttribute('role', 'img');
+    renderer.domElement.setAttribute('aria-label', '丙級大樓的 3D 量體，可拖曳轉動');
+    box.prepend(renderer.domElement);
+    const scene = new THREE.Scene();
+    // 使用平行投影：線條不會近大遠小，和製圖的畫法一致
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa4ad, 1.5));
+    const lamp = new THREE.DirectionalLight(0xffffff, 1.7);
+    scene.add(lamp, lamp.target);
+
+    const mat = (c) => new THREE.MeshLambertMaterial({ color: c, polygonOffset: true, polygonOffsetFactor: .6, polygonOffsetUnits: 1 });
+    const gray = new THREE.Color(0x8d959c), amber = new THREE.Color(0xe0a04c);
+    const mBody = mat(gray), mTower = mat(gray), mBal = mat(gray);
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xf4f7f9 });
+    const g = carve(THREE);
+    scene.add(new THREE.Mesh(g.body, mBody), new THREE.Mesh(g.tower, mTower), new THREE.LineSegments(g.edges, lineMat));
+
+    // 北面圓弧陽台：平面為弓形
+    const c = 1.5, sag = 1.26, R = (c * c + sag * sag) / (2 * sag), cy = sag - R, a0 = Math.atan2(-cy, c);
+    const seg = (inner) => {
+      const s = new THREE.Shape(); s.moveTo(c, 0); s.absarc(0, cy, R, a0, Math.PI - a0, false); s.lineTo(c, 0);
+      if (inner) { const r = R - .12, b0 = Math.asin(-cy / r), h = new THREE.Path();
+        h.moveTo(r * Math.cos(b0), .001); h.absarc(0, cy, r, b0, Math.PI - b0, false); h.closePath(); s.holes.push(h); }
+      return s;
+    };
+    const balcony = (x, y0, y1, ring) => {
+      const e = new THREE.ExtrudeGeometry(seg(ring), { depth: (y1 - y0) / 100, bevelEnabled: false, curveSegments: 28 });
+      e.rotateX(-Math.PI / 2);                    // 弓形朝北（-z）突出
+      e.translate((x - W / 2) / 100, y0 / 100, -D / 200);
+      scene.add(new THREE.Mesh(e, mBal), new THREE.LineSegments(new THREE.EdgesGeometry(e, 30), lineMat));
+    };
+    [260, W - 260].forEach(x => {
+      balcony(x, 4, 20); balcony(x, 1624, 1640);
+      [440, 740, 1040, 1340].forEach(y => { balcony(x, y - 31, y); balcony(x, y, y + 105, true); });
+    });
+
+    // 圓弧面沒有轉折線，依觀看方向補上左右輪廓線
+    const bars = [260, W - 260].flatMap(x => [[4, 20], [1624, 1640], ...[440, 740, 1040, 1340].map(y => [y - 31, y + 105])].map(([a, b]) => [(x - W / 2) / 100, a / 100, b / 100]));
+    const rim = new THREE.LineSegments(new THREE.BufferGeometry(), lineMat); rim.frustumCulled = false; scene.add(rim);
+    rim.geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(bars.length * 6), 3));
+    function outline(az) {
+      const t = [az, az + Math.PI].map(v => (v % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)).find(v => v >= a0 && v <= Math.PI - a0);
+      rim.visible = t !== undefined; if (!rim.visible) return;
+      const px = Math.cos(t) * (R + .005), pz = -D / 200 - cy - Math.sin(t) * (R + .005), p = rim.geometry.attributes.position;
+      bars.forEach(([x, a, b], i) => { p.setXYZ(i * 2, x + px, a, pz); p.setXYZ(i * 2 + 1, x + px, b, pz); });
+      p.needsUpdate = true;
+    }
+
+    // 地面與北向箭頭
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({ color: 0x2b343e, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = 0;
+    const land = new THREE.Group(); land.add(ground); scene.add(land);
+    const seglines = (arr, color) => { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); return new THREE.LineSegments(b, new THREE.LineBasicMaterial({ color })); };
+    const q = 12;
+    land.add(seglines([-q,0,-q, q,0,-q, q,0,-q, q,0,q, q,0,q, -q,0,q, -q,0,q, -q,0,-q], 0x5d6b78));
+    const arrow = seglines([9.8,.01,-6, 9.8,.01,-10, 9.8,.01,-10, 9.3,.01,-9.1, 9.8,.01,-10, 10.3,.01,-9.1], 0x8fbfea); scene.add(arrow);
+
+    // 樓層線：永遠位在畫面左側
+    const lv = new THREE.Group(), LX = -9.6;
+    lv.add(seglines(LEVELS.flatMap(([, y]) => [LX, y / 100, 0, 9.2, y / 100, 0]), 0x8fbfea));
+    scene.add(lv);
+
+    /* 標籤 */
+    const tags = [];
+    const tag = (cls, html, pos, show, normal) => {
+      const el = document.createElement('div'); el.className = 'tag ' + cls; el.innerHTML = html; box.append(el);
+      tags.push({ el, pos: new THREE.Vector3(...pos), show, normal: normal && new THREE.Vector3(...normal), level: cls === 'level' });
+    };
+    LEVELS.forEach(([n, y]) => tag('level', '<b>' + n + '</b>' + y, [LX, y / 100, 0], [2]));
+    tag('part main', '主體', [W / 200, 9, 2], [1], [1, 0, 0]);
+    tag('part', '屋頂突出物（樓梯間）', [(TX + TW / 2 - W / 2) / 100, 26.6, 4.8], [1]);
+    tag('part', '圓弧陽台', [(260 - W / 2) / 100, 10.4, -D / 200 - sag], [1], [0, 0, -1]);
+    tag('north', '北', [9.8, 0, -11.2], [0, 1]);
+
+    const ctl = new THREE.OrbitControls(cam, renderer.domElement);
+    ctl.enablePan = false; ctl.enableDamping = false; ctl.rotateSpeed = .8;
+    ctl.minPolarAngle = .02; ctl.maxPolarAngle = Math.PI / 2;
+
+    const rad = Math.PI / 180, target = new THREE.Vector3(0, 12, 0);
+    let w = 1, h = 1, cur = null, anim = 0, queued = false, hl = 0;
+    const dirOf = (az, el) => new THREE.Vector3(Math.sin(az * rad) * Math.cos(el * rad), Math.sin(el * rad), Math.cos(az * rad) * Math.cos(el * rad));
+
+    // 依畫面大小算出剛好放得下整棟樓的比例
+    function fit(az, el, levels) {
+      const d = dirOf(az, el), right = new THREE.Vector3(Math.cos(az * rad), 0, -Math.sin(az * rad)), up = new THREE.Vector3().crossVectors(d, right);
+      let a = [1e9, -1e9, 1e9, -1e9];
+      for (const x of [-7.6, 7.6]) for (const y of [0, 25.6]) for (const z of [-8.8, 7.8]) {
+        const p = new THREE.Vector3(x, y, z).sub(target), r = p.dot(right), u = p.dot(up);
+        a = [Math.min(a[0], r), Math.max(a[1], r), Math.min(a[2], u), Math.max(a[3], u)];
+      }
+      const small = w < 560;
+      if (levels) { a[0] = Math.min(a[0], LX); a[1] = Math.max(a[1], 9.2); }
+      const L = levels ? (small ? 74 : 96) : (small ? 16 : 40), Rr = small ? 16 : 40, T = levels ? (small ? 22 : 44) : (small ? 40 : 64), B = small ? 26 : 64;
+      const zoom = Math.max(4, Math.min((w - L - Rr) / (a[1] - a[0]), (h - T - B) / (a[3] - a[2])));
+      return { az, el, zoom, ox: (a[0] + a[1]) / 2 - (L - Rr) / 2 / zoom, oy: (a[2] + a[3]) / 2 - (B - T) / 2 / zoom };
+    }
+    const wanted = () => chapter === 2 ? fit(FACES[face].az, 0, true) : fit(CHAPTER_VIEW[chapter].az, CHAPTER_VIEW[chapter].el, false);
+
+    function apply(v) {
+      cur = v;
+      cam.left = -w / 2 + v.ox; cam.right = w / 2 + v.ox; cam.top = h / 2 + v.oy; cam.bottom = -h / 2 + v.oy;
+      cam.zoom = v.zoom; cam.updateProjectionMatrix();
+      cam.position.copy(target).addScaledVector(dirOf(v.az, v.el), 80);
+      ctl.target.copy(target); ctl.minZoom = 4; ctl.maxZoom = 400;
+      ctl.update(); draw();
+    }
+    const mix = (a, b, t) => a + (b - a) * t;
+    function highlight(t) { hl = t; mTower.color.copy(gray).lerp(amber, t); mBal.color.copy(gray).lerp(amber, t); }
+    function go() {
+      cancelAnimationFrame(anim);
+      const to = wanted(), hTo = chapter === 1 ? 1 : 0;
+      if (!cur || matchMedia('(prefers-reduced-motion: reduce)').matches) { highlight(hTo); apply(to); return; }
+      // 從使用者目前轉到的角度出發，走最短的方向
+      const from = { ...cur, az: ctl.getAzimuthalAngle() / rad, el: 90 - ctl.getPolarAngle() / rad, zoom: cam.zoom }, h0 = hl;
+      const turn = ((to.az - from.az) % 360 + 540) % 360 - 180, t0 = performance.now();
+      const step = (now) => {
+        const p = Math.min(1, Math.max(0, (now - t0) / 1100)), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+        highlight(mix(h0, hTo, e));
+        apply(p === 1 ? to : { az: from.az + turn * e, el: mix(from.el, to.el, e), zoom: mix(from.zoom, to.zoom, e), ox: mix(from.ox, to.ox, e), oy: mix(from.oy, to.oy, e) });
+        if (p < 1) anim = requestAnimationFrame(step);
+      };
+      anim = requestAnimationFrame(step);
+    }
+
+    const v = new THREE.Vector3(), dir = new THREE.Vector3();
+    function draw() {
+      if (queued) return; queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        const az = ctl.getAzimuthalAngle();
+        lv.rotation.y = az; lv.visible = chapter === 2;
+        arrow.visible = !lv.visible; land.scale.setScalar(lv.visible ? .77 : 1); outline(az);
+        dir.copy(cam.position).sub(target).normalize();
+        lamp.position.copy(target).add(v.set(-.55, .75, .8).applyQuaternion(cam.quaternion).multiplyScalar(40)); lamp.target.position.copy(target);
+        renderer.render(scene, cam);
+        for (const t of tags) {
+          const on = t.show.includes(chapter) && (!t.normal || t.normal.dot(dir) > .12);
+          t.el.hidden = !on; if (!on) continue;
+          v.copy(t.pos); if (t.level) v.applyAxisAngle(THREE.Object3D.DEFAULT_UP, az);
+          v.project(cam);
+          const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
+          t.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(' + (t.level ? 'calc(-100% - 8px),-50%' : '-50%,-50%') + ')';
+        }
+      });
+    }
+    ctl.addEventListener('start', () => cancelAnimationFrame(anim));
+    ctl.addEventListener('change', draw);
+    new ResizeObserver(() => {
+      w = Math.max(1, box.clientWidth); h = Math.max(1, box.clientHeight);
+      renderer.setSize(w, h, false); cancelAnimationFrame(anim);
+      highlight(chapter === 1 ? 1 : 0); apply(wanted());
+    }).observe(box);
+    return { go };
+  }
+
+  try { view3d = build3D(); }
+  catch (e) {
+    console.error(e);
+    $('.tools').hidden = true;
+    const p = document.createElement('p'); p.className = 'nogl';
+    p.textContent = '這台裝置無法顯示 3D 模型，請換一個瀏覽器試試。文字和圖面仍可閱讀。';
+    $('#model').append(p);
+  }
+  $('#reset').addEventListener('click', () => view3d && view3d.go());
+  setFace('south');
+  setChapter((parseInt(location.hash.slice(1), 10) || 1) - 1);
+})();
+</script>
+<noscript><p style="position:fixed;inset:auto 0 0;padding:16px;background:#f2b35e;color:#241a0b">請開啟瀏覽器的 JavaScript，才能轉動模型和切換章節。</p></noscript>
 </body>
 </html>
