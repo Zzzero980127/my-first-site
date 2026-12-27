@@ -41,6 +41,7 @@
     font-size: clamp(1.6rem, 2.3vw, 2.3rem);
   }
   .text h1 { font-size: clamp(1.8rem, 3vw, 3rem); }
+  .keep { display: inline-block; }        /* 避免「一棟樓」被拆成兩行 */
   .subject { margin: 0 0 .75rem; color: var(--level); font-size: 1rem; }
   .text p.body { margin: 0 0 1.1rem; max-width: 34em; }
 
@@ -54,6 +55,7 @@
   .shot { display: block; width: 100%; padding: 0; border: 1px solid var(--line); cursor: zoom-in; }
   .shot:hover { border-color: var(--level); }
   .shot img { display: block; width: 100%; height: auto; max-height: 38vh; object-fit: contain; }
+  .shot img.tall { max-height: 44vh; }
   figcaption { margin-top: 6px; font-size: .875rem; color: var(--soft); line-height: 1.5; }
 
   dl { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 1rem; }
@@ -91,10 +93,10 @@
   nav .step:hover { background: #2d3742; }
   nav .step:disabled { color: var(--line); cursor: default; background: none; }
 
-  dialog { border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 14px; width: min(96vw, 1100px); max-width: none; max-height: 96vh; }
+  dialog { border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 14px; width: min(96vw, 1360px); max-width: none; max-height: 96vh; }
   dialog::backdrop { background: rgba(10, 14, 18, .8); }
   dialog .scroll { overflow: auto; max-height: 78vh; }
-  dialog img { display: block; margin: auto; width: 100%; min-width: 680px; max-width: 875px; height: auto; }
+  dialog img { display: block; margin: auto; width: 100%; min-width: calc(var(--zoom, 875px) * .78); max-width: var(--zoom, 875px); height: auto; }
   dialog .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
   dialog .bar button { min-height: 44px; padding: 0 18px; border: 1px solid var(--line); flex: none; }
 
@@ -103,7 +105,7 @@
     .app { grid-template: "model" 44% "text" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
     .model { border-bottom: 1px solid var(--line); }
     .text { padding: 18px 18px 20px; }
-    .shot img { max-height: none; }
+    .shot img, .shot img.tall { max-height: none; }
     .tag.level { font-size: .8125rem; }
     .tag.part { font-size: .8125rem; padding: 2px 6px; }
     .tools { right: 8px; bottom: 8px; }
@@ -125,17 +127,17 @@
   <main class="text" id="text" tabindex="-1">
     <section data-chapter="0">
       <p class="subject">建築製圖－丙級大樓</p>
-      <h1>看懂一棟樓，<wbr>從圖開始</h1>
+      <h1><span class="keep">看懂一棟樓，</span><span class="keep">從圖開始</span></h1>
       <p class="body">這是建築製圖丙級的大樓。轉動模型，再對照圖面，練習把平面的線條想成立體的房子。</p>
       <figure>
-        <button class="shot" type="button"><img src="images/plan-fl1.png" width="875" height="804" alt="一樓結構平面圖，標示總寬 1465、總深 1502，以及 1 到 4、A 到 C 的柱線"></button>
-        <figcaption>一樓平面圖（FL1），點圖可放大</figcaption>
+        <button class="shot" type="button"><img class="tall" data-zoom="1300" data-full="images/plan-1f.png" src="images/plan-1f-small.png" width="1095" height="1410" alt="壹層平面圖，有 1 到 4、A 到 C 的柱線、各房間名稱、樓梯、門窗與尺寸"></button>
+        <figcaption>壹層平面圖，點圖可放大</figcaption>
       </figure>
       <dl>
         <div><dt>平面總寬</dt><dd>1465<small>公分</small></dd></div>
         <div><dt>平面總深</dt><dd>1502<small>公分</small></dd></div>
       </dl>
-      <p class="source">圖片與數字出處：Revit 模型「2026-12-29示範案例」截圖，結構平面 FL1。</p>
+      <p class="source">圖片出處：建築製圖應用－電繪項丙級技術士技能檢定術科測試應檢參考資料（第二部分），壹層平面圖。總寬與總深出處：Revit 模型「2026-12-29示範案例」截圖，結構平面 FL1，量到柱子外緣，所以和圖上標註的 1450 不同。</p>
     </section>
 
     <section data-chapter="1" hidden>
@@ -248,7 +250,8 @@
   addEventListener('hashchange', () => setChapter((parseInt(location.hash.slice(1), 10) || 1) - 1));
   $$('.shot').forEach(b => b.addEventListener('click', () => {
     const img = b.querySelector('img');
-    $('#zoomImg').src = img.src; $('#zoomImg').alt = img.alt;
+    $('#zoomImg').src = img.dataset.full || img.src; $('#zoomImg').alt = img.alt;
+    $('#zoomImg').style.setProperty('--zoom', (img.dataset.zoom || 875) + 'px');
     $('#zoomCap').textContent = b.parentNode.querySelector('figcaption').textContent.replace('，點圖可放大', '');
     $('#zoom').showModal();
   }));
