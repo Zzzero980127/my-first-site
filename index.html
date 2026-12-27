@@ -75,6 +75,10 @@
   .tag.level b { display: inline-block; width: 2.4em; color: var(--level); font-weight: 400; }
   .tag.part { padding: 3px 9px; background: var(--mark); color: #241a0b; font-weight: 600; font-size: .9375rem; }
   .tag.part.main { background: #d5dade; color: #1b2229; }
+  .tag.part br { display: none; }
+  .leaders { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .leaders path { fill: none; stroke: #f1f4f6; stroke-width: 1.25; }
+  .leaders circle { fill: #f1f4f6; stroke: #212830; stroke-width: 1; }
   .tag.north { color: var(--soft); font-size: .875rem; }
   .tools { position: absolute; right: 16px; bottom: 14px; display: flex; align-items: center; gap: 14px; font-size: .875rem; color: var(--soft); }
   .tools span { pointer-events: none; }
@@ -107,7 +111,8 @@
     .text { padding: 18px 18px 20px; }
     .shot img, .shot img.tall { max-height: none; }
     .tag.level { font-size: .8125rem; }
-    .tag.part { font-size: .8125rem; padding: 2px 6px; }
+    .tag.part { font-size: .8125rem; padding: 2px 6px; text-align: center; }
+    .tag.part br { display: inline; }
     .tools { right: 8px; bottom: 8px; }
     #hint, .tools .full { display: none; }
     .tools .icon { display: inline; font-size: 1.25rem; line-height: 1; }
@@ -404,9 +409,46 @@
       tags.push({ el, pos: new THREE.Vector3(...pos), show, normal: normal && new THREE.Vector3(...normal), level: cls === 'level' });
     };
     LEVELS.forEach(([n, y]) => tag('level', '<b>' + n + '</b>' + y, [LX, y / 100, 0], [2]));
-    tag('part main', '主體', [W / 200, 9, 2], [1], [1, 0, 0]);
-    tag('part', '屋頂突出物（樓梯間）', [(TX + TW / 2 - W / 2) / 100, 26.6, 4.8], [1]);
-    tag('part', '圓弧陽台', [(260 - W / 2) / 100, 10.4, -D / 200 - sag], [1], [0, 0, -1]);
+    /* 第二章的標籤：放在建築外側，用細線指到部位。
+       ends 是可以指的點，會挑最靠近標籤那一側的，線才不會橫越建築。 */
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'leaders'); svg.setAttribute('aria-hidden', 'true'); renderer.domElement.after(svg);
+    const V = (x, y, z) => new THREE.Vector3(x, y, z), calls = [];
+    const call = (cls, html, ends, normal) => {
+      const el = document.createElement('div'); el.className = 'tag ' + cls; el.innerHTML = html; box.append(el);
+      const path = document.createElementNS(NS, 'path'), dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('r', 3); svg.append(path, dot);
+      calls.push({ el, path, dot, ends, normal, side: 0 });
+    };
+    const capX = [TX - 20, TX + TW + 20].map(x => (x - W / 2) / 100), capZ = [-20, 562].map(s => (D / 2 - s) / 100);
+    call('part', '屋頂突出物<br>（樓梯間）', capX.flatMap(x => capZ.map(z => V(x, 25.2, z))));
+    call('part main', '主體', [V(W / 200, 10.7, 2), V(W / 200, 10.7, -4.6)], V(1, 0, 0));
+    call('part', '圓弧陽台', [260, W - 260].flatMap(x => [0, .25, .5, .75, 1].map(k => {
+      const a = a0 + (Math.PI - 2 * a0) * k;
+      return V((x - W / 2) / 100 + R * Math.cos(a), 7.8, -D / 200 - cy - R * Math.sin(a));
+    })), V(0, 0, -1));
+    const hull = [-7.55, 7.55].flatMap(x => [0, 17.9].flatMap(y => [-8.8, 7.75].map(z => V(x, y, z))));
+    const scr = (p) => { const q = p.clone().project(cam); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h]; };
+    function placeCalls() {
+      const xs = hull.map(p => scr(p)[0]), lo = Math.min(...xs), hi = Math.max(...xs), mid = (lo + hi) / 2, gap = w < 560 ? 8 : 26, used = [];
+      for (const c of calls) {
+        const on = chapter === 1 && (!c.normal || c.normal.dot(dir) > .12);
+        c.el.hidden = !on; c.path.style.display = c.dot.style.display = on ? '' : 'none';
+        if (!on) { c.side = 0; continue; }
+        const pts = c.ends.map(scr), ax = pts.reduce((s, q) => s + q[0], 0) / pts.length;
+        if (!c.side || Math.abs(ax - mid) > 12) c.side = ax < mid ? -1 : 1;   // 接近中線時不來回跳
+        const end = pts.reduce((m, q) => q[0] * c.side > m[0] * c.side ? q : m);
+        const ew = c.el.offsetWidth, eh = c.el.offsetHeight;
+        let x = c.side < 0 ? lo - gap - ew : hi + gap, y = end[1] - eh / 2;
+        x = Math.max(4, Math.min(w - ew - 4, x)); y = Math.max(4, Math.min(h - eh - 4, y));
+        for (const u of used) if (u.side === c.side && y < u.y + u.h + 6 && y + eh + 6 > u.y) y = u.y + u.h + 6;
+        used.push({ side: c.side, y, h: eh });
+        c.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+        const sx = c.side < 0 ? x + ew : x, sy = y + eh / 2;
+        c.path.setAttribute('d', 'M' + sx.toFixed(1) + ' ' + sy.toFixed(1) + 'L' + end[0].toFixed(1) + ' ' + end[1].toFixed(1));
+        c.dot.setAttribute('cx', end[0].toFixed(1)); c.dot.setAttribute('cy', end[1].toFixed(1));
+      }
+    }
     tag('north', '北', [9.8, 0, -11.2], [0, 1]);
 
     const ctl = new THREE.OrbitControls(cam, renderer.domElement);
@@ -427,7 +469,8 @@
       }
       const small = w < 560;
       if (levels) { a[0] = Math.min(a[0], LX); a[1] = Math.max(a[1], 9.2); }
-      const L = levels ? (small ? 74 : 96) : (small ? 16 : 40), Rr = small ? 16 : 40, T = levels ? (small ? 22 : 44) : (small ? 40 : 64), B = small ? 26 : 64;
+      const side = !levels && chapter === 1 ? (small ? 88 : 205) : (small ? 16 : 40);   // 第二章兩側留給標籤
+      const L = levels ? (small ? 74 : 96) : side, Rr = levels ? (small ? 16 : 40) : side, T = levels ? (small ? 22 : 44) : (small ? 40 : 64), B = small ? 26 : 64;
       const zoom = Math.max(4, Math.min((w - L - Rr) / (a[1] - a[0]), (h - T - B) / (a[3] - a[2])));
       return { az, el, zoom, ox: (a[0] + a[1]) / 2 - (L - Rr) / 2 / zoom, oy: (a[2] + a[3]) / 2 - (B - T) / 2 / zoom };
     }
@@ -470,6 +513,7 @@
         dir.copy(cam.position).sub(target).normalize();
         lamp.position.copy(target).add(v.set(-.55, .75, .8).applyQuaternion(cam.quaternion).multiplyScalar(40)); lamp.target.position.copy(target);
         renderer.render(scene, cam);
+        placeCalls();
         for (const t of tags) {
           const on = t.show.includes(chapter) && (!t.normal || t.normal.dot(dir) > .12);
           t.el.hidden = !on; if (!on) continue;
